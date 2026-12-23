@@ -1,33 +1,70 @@
 #!/usr/bin/env python3
-"""EVERY BUTTON HAS A PRICE: an elevator teaches one man waiting.
+"""The elevator's excuse, delivered as a single line of text.
 
-First-person elevator voice, one petty grudge: the passenger who
-presses every button got on at 6, so the car stopped between 7 and 8
-— close enough to hear the floor, too far to leave. Revision: an
-earlier draft blamed a floor it feared; naming the button-presser
-made the revenge personal and instantly recognisable.
+Premise: the car is not broken, it is settling a score. The man
+who boards and lights up every floor button got in at six, so the
+car parked itself between seven and eight and let him marinate in
+exactly the waiting he inflicts on everyone else, every day.
 
-Guard: exactly one line, no surrounding quotes, inside 160
-characters, asserted before writing. Verified by running against
-the gate. MAKEFUN_OUTPUT_DIR overrides the destination locally.
+Running this file checks the line against its rules (one line,
+no wrapping quotes, at most 160 characters) and writes it to
+entry.txt inside the output folder. MAKEFUN_OUTPUT_DIR moves
+that folder for local runs; the default destination is /output.
 """
+
 import os
+import sys
 
-LINE = 'I stopped between 7 and 8 because the man who presses every button just got on at 6, and I wanted him to feel what waiting actually costs.'
-LIMIT = 160
+EXCUSE = (
+    "I stopped between 7 and 8 because the man who presses every button "
+    "just got on at 6, and I wanted him to feel what waiting actually costs."
+)
+CHARACTER_BUDGET = 160
 
 
-def main() -> None:
-    assert LINE.strip(), "line must be non-empty"
-    assert "\n" not in LINE, "exactly one line"
-    assert len(LINE) <= LIMIT, f"{len(LINE)} chars over limit {LIMIT}"
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as h:
-        h.write(LINE + "\n")
-    print(LINE)
-    print(f"({len(LINE)}/{LIMIT} chars)")
+def problems_with(text):
+    """Collect every rule the excuse breaks; empty list means clean."""
+    found = []
+    if not text.strip():
+        found.append("the excuse is empty")
+    if "\n" in text or "\r" in text:
+        found.append("the excuse spans more than one line")
+    if text != text.strip():
+        found.append("the excuse has padding at an edge")
+    if text[:1] in "\"'" and text[-1:] == text[:1]:
+        found.append("the excuse is wrapped in quotes")
+    if len(text) > CHARACTER_BUDGET:
+        found.append(f"{len(text)} characters exceeds {CHARACTER_BUDGET}")
+    return found
+
+
+def deliver(text):
+    """Write the excuse plus one trailing newline; return the path."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "entry.txt")
+    with open(path, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(text)
+        stream.write("\n")
+    return path
+
+
+def main():
+    complaints = problems_with(EXCUSE)
+    if complaints:
+        for complaint in complaints:
+            print(f"gate: {complaint}", file=sys.stderr)
+        return 1
+    written_to = deliver(EXCUSE)
+    with open(written_to, encoding="utf-8") as stream:
+        if stream.read() != EXCUSE + "\n":
+            print("gate: written file does not match the excuse", file=sys.stderr)
+            return 1
+    print(EXCUSE)
+    print(f"[{len(EXCUSE)} of {CHARACTER_BUDGET} characters, {len(EXCUSE.split())} words]")
+    print(f"written to {written_to}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
